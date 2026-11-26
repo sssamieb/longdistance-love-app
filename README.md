@@ -28,15 +28,15 @@
 
 ---
 
-## ✨ Qué hace
+## Qué hace
 
-- 📍 **Ubicación en tiempo real** de los dos en un mapa, con batería y hace cuánto se actualizó.
-- 💞 **Distancia entre ustedes**: "8.540 km entre ustedes", perfecta para relaciones a distancia.
-- 🏠 **Lugares importantes**: cada persona marca los suyos (casa, universidad, trabajo…) con su ícono y el tamaño de la zona.
-- 🔔 **Avisos automáticos** cuando llegas o sales de un lugar, aunque la app esté cerrada.
-- 💌 **"Llegué bien"**: un botón para avisar a mano.
-- 🕒 **Historial** de llegadas y salidas, agrupado por día.
-- ⏸️ **Pausa** cuando quieras: tu pareja ve que pausaste, nunca se hace a escondidas.
+- **Ubicación en tiempo real** de los dos en un mapa, con batería y hace cuánto se actualizó.
+- **Distancia entre ustedes**: "8.540 km entre ustedes", perfecta para relaciones a distancia.
+- **Lugares importantes**: cada persona marca los suyos (casa, universidad, trabajo…) con su ícono y el tamaño de la zona.
+- **Avisos automáticos** cuando llegas o sales de un lugar, aunque la app esté cerrada.
+- **"Llegué bien"**: un botón para avisar a mano.
+- **Historial** de llegadas y salidas, agrupado por día.
+- **Pausa** cuando quieras: tu pareja ve que pausaste, nunca se hace a escondidas.
 
 ### Avisos más exactos que una geovalla normal
 
@@ -59,7 +59,7 @@ La app no depende solo de la geovalla de Android (que a veces avisa minutos tard
 
 ---
 
-## 🚀 Haz tu propia versión
+## Haz tu propia versión
 
 Todo es **gratis**: Firebase (plan Spark), Expo (compila el APK en la nube, sin Android Studio) y OpenFreeMap (mapas sin clave). Calcula unos 45 minutos la primera vez.
 
@@ -81,10 +81,10 @@ Luego, en [`app.json`](app.json), cambia `android.package` (`com.tunombre.longdi
 2. **Authentication** → *Comenzar* → activa **Correo electrónico/contraseña**.
 3. **Firestore Database** → *Crear base de datos* → edición **Standard**, modo **producción**.
    En la pestaña **Reglas**, pega el contenido de [`firestore.rules`](firestore.rules) y toca **Publicar**.
-4. ⚙️ *Configuración del proyecto* → *Tus apps*:
+4. Engranaje (arriba a la izquierda) → *Configuración del proyecto* → *Tus apps*:
    - **Web (`</>`)**: copia los valores que te muestra en [`src/firebaseConfig.js`](src/firebaseConfig.js).
    - **Android**: usa el mismo `package` que pusiste en `app.json`, descarga **`google-services.json`** y ponlo en la raíz del proyecto.
-5. ⚙️ → **Cuentas de servicio** → **Generar nueva clave privada**.
+5. Engranaje → *Configuración del proyecto* → **Cuentas de servicio** → **Generar nueva clave privada**.
 
 > [!CAUTION]
 > La clave del paso 5 **es secreta**: guárdala fuera del proyecto y nunca la subas a GitHub.
@@ -118,11 +118,11 @@ La primera vez te pregunta si generar un *keystore*: responde **Yes**. En 10 a 2
 
 ---
 
-## 💸 ¿Cuánta gente aguanta el plan gratis?
+## ¿Cuánta gente aguanta el plan gratis?
 
 Unas **15 a 20 parejas** usándola todos los días. El límite lo pone Firestore (20.000 escrituras y 50.000 lecturas diarias gratis). Una pareja usa más o menos el 5 % del cupo diario. Si necesitas más, el plan Blaze de Firebase cuesta centavos por pareja al mes.
 
-## 🛠️ Problemas comunes
+## Problemas comunes
 
 | Problema | Solución |
 |---|---|
@@ -133,7 +133,7 @@ Unas **15 a 20 parejas** usándola todos los días. El límite lo pone Firestore
 | Error de permisos al vincular o guardar lugares | Revisa que publicaste las reglas de `firestore.rules`. |
 | En Windows, `eas build` falla con `spawn git ENOENT` o rutas `/home/...` | Tienes otro git antes en el PATH (p. ej. de MSYS2). Pon `C:\Program Files\Git\cmd` primero. |
 
-## 🧩 Cómo está hecha
+## Cómo está hecha
 
 | Parte | Tecnología |
 |---|---|
@@ -159,8 +159,8 @@ Para cambiar los colores, edita [`src/theme.js`](src/theme.js). Para cambiar el 
 
 > Solo está probada en **Android**. El código es de Expo, así que en teoría también compila para iPhone, pero instalarla ahí requiere una cuenta de Apple Developer y algunos ajustes de permisos.
 
-## 📄 Licencia
+## Licencia
 
 [MIT](LICENSE): úsala, modifícala y compártela como quieras, manteniendo el aviso de licencia.
 
-<div align="center"><sub>Hecha con 💜 y 💛 para estar cerca aunque estemos lejos.</sub></div>
+<div align="center"><sub>Hecha para estar cerca aunque estemos lejos.</sub></div>
