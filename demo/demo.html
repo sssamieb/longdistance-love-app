@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Long Distance Love · Demo</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>
+  /* Mismos colores que src/theme.js */
+  :root{
+    --bg:#FAF8FD; --card:#fff; --text:#25213B; --muted:#7E7896; --faint:#B3AEC4; --border:#ECE8F4;
+    --primary:#6E5FE0; --primaryDark:#4F40C2; --primarySoft:#EFEBFF;
+    --partner:#F4BE45; --partnerInk:#6B4A00; --partnerSoft:#FFF5DA;
+    --success:#2E9E6A; --successSoft:#E2F4EA; --warning:#D98A12; --warningSoft:#FFF1D6; --danger:#D9455B; --dangerSoft:#FCE8EB;
+    --shadow:0 6px 16px rgba(59,46,140,.07);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:#ECE8F3;font-family:Roboto,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text);
+       display:flex;gap:36px;align-items:center;justify-content:center;padding:24px 16px;flex-wrap:wrap}
+  button{font-family:inherit}
+  .mdi{line-height:1}
+  /* ---------- panel de control ---------- */
+  .panel{width:300px;display:flex;flex-direction:column;gap:14px}
+  .panel h1{margin:0;font-size:24px;letter-spacing:-.3px}
+  .panel p{margin:0;color:var(--muted);line-height:1.45;font-size:14px}
+  .group{background:#fff;border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:6px;box-shadow:var(--shadow)}
+  .group b{font-size:11.5px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);padding:2px 4px 4px}
+  .pbtn{display:flex;align-items:center;gap:10px;border:1.5px solid var(--border);background:#fff;border-radius:12px;padding:10px 12px;font-weight:600;font-size:14px;color:var(--text);cursor:pointer;text-align:left}
+  .pbtn .mdi{font-size:18px;color:var(--muted)}
+  .pbtn:hover{border-color:var(--primary)}
+  .pbtn.on{background:var(--primarySoft);border-color:var(--primarySoft);color:var(--primaryDark)}
+  .pbtn.on .mdi{color:var(--primaryDark)}
+  /* ---------- teléfono ---------- */
+  .phone{width:390px;height:810px;background:#221E33;border-radius:54px;padding:12px;box-shadow:0 30px 70px rgba(37,33,59,.28);flex-shrink:0}
+  .screen{width:100%;height:100%;background:var(--bg);border-radius:44px;overflow:hidden;position:relative;display:flex;flex-direction:column}
+  .statusbar{height:36px;display:flex;align-items:center;justify-content:space-between;padding:0 28px;font-size:13px;font-weight:700;flex-shrink:0;position:relative;z-index:5}
+  .statusbar .mdi{font-size:15px}
+  .content{flex:1;position:relative;overflow:hidden}
+  .scroll{position:absolute;inset:0;overflow-y:auto;padding:14px 20px 30px;display:flex;flex-direction:column;gap:12px}
+  .scroll::-webkit-scrollbar{width:0}
+  .tabs{display:flex;background:#fff;border-top:1px solid var(--border);padding:8px 0 16px;flex-shrink:0}
+  .tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;border:0;background:none}
+  .tab .ic{padding:4px 18px;border-radius:16px;font-size:23px;color:var(--muted)}
+  .tab span{font-size:11.5px;font-weight:600;color:var(--muted)}
+  .tab.active .ic{background:var(--primarySoft);color:var(--primaryDark)}
+  .tab.active span{color:var(--primaryDark);font-weight:800}
+  /* ---------- componentes (iguales a src/ui.js) ---------- */
+  .card{background:var(--card);border-radius:22px;padding:18px;box-shadow:var(--shadow)}
+  .btn{height:54px;border-radius:16px;border:1.5px solid var(--primary);background:var(--primary);color:#fff;font-weight:700;font-size:16px;cursor:pointer;padding:0 18px;width:100%;
+       display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .1s}
+  .btn .mdi{font-size:20px}
+  .btn.small{height:42px;border-radius:12px;font-size:14px}
+  .btn.small .mdi{font-size:18px}
+  .btn.soft{background:var(--primarySoft);border-color:var(--primarySoft);color:var(--primaryDark)}
+  .btn.ghost{background:transparent;border-color:var(--border);color:var(--text)}
+  .btn.danger{background:transparent;border-color:var(--dangerSoft);color:var(--danger)}
+  .btn:active{transform:scale(.98)}
+  .btn:disabled{opacity:.45;cursor:default}
+  .input{height:54px;border-radius:16px;border:1.5px solid var(--border);background:#fff;padding:0 16px;font-size:16px;width:100%;color:var(--text);font-family:inherit}
+  .input::placeholder{color:var(--faint)}
+  .input:focus{outline:none;border-color:var(--primary)}
+  .h1{font-size:30px;font-weight:800;margin:0;letter-spacing:-.5px}
+  .h2{font-size:19px;font-weight:800;margin:0;letter-spacing:-.2px}
+  .p{font-size:15px;color:var(--muted);line-height:1.4;margin:0}
+  .label{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.8px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{padding:9px 14px;border-radius:20px;border:1.5px solid var(--border);background:#fff;font-weight:600;font-size:14px;color:var(--text);cursor:pointer}
+  .chip.on{background:var(--primary);border-color:var(--primary);color:#fff}
+  .chip.on.partner{background:var(--partner);border-color:var(--partner);color:var(--partnerInk)}
+  .switch{width:48px;height:28px;border-radius:14px;background:var(--border);position:relative;cursor:pointer;border:0;flex-shrink:0;transition:background .2s}
+  .switch::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s}
+  .switch.on{background:var(--primary)}
+  .switch.on::after{left:23px}
+  .badge{display:flex;align-items:center;justify-content:center;flex-shrink:0;border-radius:15px;width:48px;height:48px;font-size:24px}
+  .t-primary{background:var(--primarySoft);color:var(--primaryDark)}
+  .t-partner{background:var(--partnerSoft);color:var(--partnerInk)}
+  .t-success{background:var(--successSoft);color:var(--success)}
+  .t-warning{background:var(--warningSoft);color:var(--warning)}
+  .avatar{border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;position:relative;flex-shrink:0}
+  .avatar.me{background:var(--primary);color:#fff}
+  .avatar.partner{background:var(--partner);color:var(--partnerInk)}
+  .avatar .dot{position:absolute;right:-1px;bottom:-1px;width:14px;height:14px;border-radius:7px;border:2.5px solid #fff}
+  .logo{display:flex;align-items:center;justify-content:center}
+  .logo i{display:block;border-radius:50%;opacity:.9}
+  .err{display:flex;gap:8px;background:var(--dangerSoft);color:var(--danger);padding:12px;border-radius:12px;font-weight:600;font-size:14px}
+  .divider{height:1px;background:var(--border)}
+  /* ---------- mapa ---------- */
+  #map{position:absolute;inset:0;background:#F1EEF6}
+  .ov-top{position:absolute;top:8px;left:14px;right:14px;display:flex;flex-direction:column;gap:10px;z-index:500}
+  .fab-col{position:absolute;right:14px;bottom:88px;display:flex;flex-direction:column;gap:10px;z-index:500}
+  .fab{width:48px;height:48px;border-radius:24px;background:#fff;border:0;box-shadow:var(--shadow),0 1px 3px rgba(37,33,59,.12);font-size:22px;color:var(--primaryDark);cursor:pointer;display:flex;align-items:center;justify-content:center}
+  .fab.partner{color:var(--partnerInk)}
+  .ov-bottom{position:absolute;bottom:16px;left:14px;right:14px;z-index:500}
+  .batt{display:flex;flex-direction:column;align-items:center;background:var(--bg);border-radius:12px;padding:6px 8px;color:var(--muted);font-size:11.5px;font-weight:700}
+  .batt .mdi{font-size:18px}
+  .pin-wrap{transform:translate(-50%,-21px);display:flex;flex-direction:column;align-items:center}
+  .pin{width:42px;height:42px;border-radius:50%;border:3px solid #fff;box-shadow:0 3px 10px rgba(37,33,59,.25);font:800 17px system-ui,sans-serif;display:flex;align-items:center;justify-content:center}
+  .pin.stale{filter:grayscale(.85);opacity:.75}
+  .pin-name{margin-top:4px;background:#fff;border-radius:10px;padding:2px 9px;font:700 12px system-ui,sans-serif;color:#25213B;box-shadow:0 1px 4px rgba(37,33,59,.15);white-space:nowrap}
+  .place-lbl{transform:translate(-50%,-50%);display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.95);border-radius:12px;padding:4px 10px 4px 8px;font:700 12px system-ui,sans-serif;color:#4F40C2;white-space:nowrap;box-shadow:0 1px 4px rgba(37,33,59,.12)}
+  .place-lbl b{width:8px;height:8px;border-radius:50%;background:#6E5FE0}
+  .pick{transform:translate(-50%,-50%);width:18px;height:18px;border-radius:50%;background:#6E5FE0;border:3px solid #fff;box-shadow:0 2px 8px rgba(37,33,59,.3)}
+  .maplibregl-ctrl-attrib{font-size:9px}
+  .far .place-lbl{display:none}
+  /* ---------- editor ---------- */
+  .sheet{position:absolute;inset:0;background:var(--bg);z-index:900;display:flex;flex-direction:column;animation:up .28s ease}
+  @keyframes up{from{transform:translateY(100%)}to{transform:none}}
+  .sheethead{display:flex;align-items:center;justify-content:space-between;padding:4px 12px 6px}
+  .iconbtn{border:0;background:none;font-size:24px;color:var(--muted);cursor:pointer;padding:8px;width:40px}
+  #pickmap{height:240px;border-radius:22px;overflow:hidden;border:1.5px solid var(--border)}
+  .icongrid{display:flex;flex-wrap:wrap;gap:8px}
+  .icopt{width:50px;height:50px;border-radius:14px;border:1.5px solid var(--border);background:#fff;font-size:24px;color:var(--muted);cursor:pointer}
+  .icopt.on{background:var(--primary);border-color:var(--primary);color:#fff}
+  .field{display:flex;flex-direction:column;gap:10px}
+  .hint{font-size:13px;color:var(--muted);line-height:1.4;margin:0}
+  .sheetfoot{padding:12px 16px 16px;border-top:1px solid var(--border)}
+  .rowsw{display:flex;align-items:center;gap:12px;padding:10px 0}
+  .rowsw .mdi{font-size:20px;color:var(--muted)}
+  .rowsw span{flex:1;font-weight:600;font-size:15.5px}
+  /* ---------- notificación Android (aquí sí hay emoji) ---------- */
+  .notif{position:absolute;top:42px;left:10px;right:10px;background:#fff;border-radius:22px;padding:12px 14px;box-shadow:0 12px 32px rgba(37,33,59,.22);z-index:1000;display:flex;gap:10px;animation:drop .35s ease;cursor:pointer}
+  .notif.hide{animation:lift .3s ease forwards}
+  @keyframes drop{from{transform:translateY(-140%)}to{transform:none}}
+  @keyframes lift{to{transform:translateY(-140%)}}
+  .notif .appic{width:22px;height:22px;flex-shrink:0;display:flex;align-items:center}
+  .notif .appic i{width:13px;height:13px;border-radius:50%;display:block}
+  .notif small{color:var(--muted);font-size:12px}
+  .notif .t{font-weight:700;font-size:14.5px;margin-top:2px}
+  .notif .b{font-size:13.5px;color:#5a556e;margin-top:1px}
+  .center{display:flex;flex-direction:column;justify-content:center;flex:1}
+  .demo-tag{position:absolute;left:14px;bottom:88px;background:rgba(37,33,59,.72);color:#fff;font-size:11px;padding:4px 10px;border-radius:10px;z-index:600;pointer-events:none}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="panel">
+  <div style="display:flex;flex-direction:column;gap:8px">
+    <h1>Long Distance Love · demo</h1>
+    <p>Así se ve la app en el celular. Todo usa datos de ejemplo: puedes tocar las pestañas, editar lugares y simular llegadas.</p>
+  </div>
+  <div class="group">
+    <b>Pantalla</b>
+    <button class="pbtn" data-go="auth"><i class="mdi mdi-account-plus-outline"></i>Crear cuenta / Entrar</button>
+    <button class="pbtn" data-go="pair"><i class="mdi mdi-link-variant"></i>Vincular con código</button>
+    <button class="pbtn on" data-go="app"><i class="mdi mdi-cellphone"></i>App principal</button>
+  </div>
+  <div class="group">
+    <b>Simular a tu pareja</b>
+    <button class="pbtn" id="simArrive"><i class="mdi mdi-school"></i>Ana camina a la Universidad</button>
+    <button class="pbtn" id="simLeave"><i class="mdi mdi-exit-run"></i>Ana sale de la Universidad</button>
+    <button class="pbtn" id="simHome"><i class="mdi mdi-home-heart"></i>Ana vuelve a Casa</button>
+    <button class="pbtn" id="simOk"><i class="mdi mdi-send-outline"></i>Ana avisa que llegó bien</button>
+  </div>
+  <p>Las notificaciones que bajan desde arriba del teléfono son las que llegarían aunque la app esté cerrada.</p>
+</div>
+
+<div class="phone">
+  <div class="screen" id="screen">
+    <div class="statusbar"><span id="clock">9:41</span><span><i class="mdi mdi-signal"></i> <i class="mdi mdi-wifi"></i> <i class="mdi mdi-battery-80"></i></span></div>
+    <div class="content" id="content"></div>
+    <div class="tabs" id="tabs"></div>
+  </div>
+</div>
+
+<script>
+// ---------------- datos de ejemplo ----------------
+const PLACE_ICONS = [
+  ['home-heart', '🏠'], ['school', '🎓'], ['briefcase', '💼'], ['dumbbell', '🏋️'], ['coffee', '☕'], ['cart', '🛒'],
+  ['hospital-building', '🏥'], ['account-group', '👪'], ['church', '⛪'], ['silverware-fork-knife', '🍽️'], ['bus', '🚌'], ['heart', '❤️'],
+];
+const emojiFor = (ic) => (PLACE_ICONS.find((p) => p[0] === ic) || [0, '📍'])[1];
+const COL = { me: '#6E5FE0', meInk: '#fff', partner: '#F4BE45', partnerInk: '#6B4A00' };
+
+const S = {
+  screen: 'app', tab: 'map', sharing: true, editing: null, authMode: 'register', waiting: false,
+  places: [
+    { id: 'p1', name: 'Casa', icon: 'home-heart', lat: 40.4305, lng: -3.7035, radius: 100, owner: 'partner', arrive: true, leave: false },
+    { id: 'p2', name: 'Universidad', icon: 'school', lat: 40.4475, lng: -3.7275, radius: 250, owner: 'partner', arrive: true, leave: true },
+    { id: 'p3', name: 'Trabajo', icon: 'briefcase', lat: 40.4195, lng: -3.6930, radius: 150, owner: 'me', arrive: true, leave: false },
+    { id: 'p4', name: 'Casa', icon: 'home-heart', lat: 40.4120, lng: -3.7080, radius: 100, owner: 'me', arrive: true, leave: false },
+  ],
+  me: { lat: 40.4200, lng: -3.6945, acc: 12 },
+  partner: { lat: 40.4302, lng: -3.7040, acc: 9, battery: 82, updated: Date.now() - 2 * 60e3 },
+  events: [
+    { type: 'enter', mine: false, place: 'Casa', icon: 'home-heart', at: Date.now() - 50 * 60e3 },
+    { type: 'enter', mine: true, place: 'Trabajo', icon: 'briefcase', at: Date.now() - 3 * 3600e3 },
+    { type: 'ok', mine: false, at: Date.now() - 26 * 3600e3 },
+    { type: 'exit', mine: false, place: 'Universidad', icon: 'school', at: Date.now() - 27 * 3600e3 },
+    { type: 'enter', mine: false, place: 'Universidad', icon: 'school', at: Date.now() - 31 * 3600e3 },
+  ],
+};
+
+// ---------------- utilidades ----------------
+const $ = (sel, root = document) => root.querySelector(sel);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const mdi = (n) => `<i class="mdi mdi-${n}"></i>`;
+function dist(a, b) {
+  const R = 6371000, r = (d) => d * Math.PI / 180;
+  const h = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lng - a.lng) / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function timeAgo(t) {
+  const s = (Date.now() - t) / 1000;
+  if (s < 45) return 'justo ahora';
+  const m = Math.round(s / 60); if (m < 60) return `hace ${m} min`;
+  const h = Math.round(m / 60); if (h < 24) return `hace ${h} h`;
+  return `hace ${Math.round(h / 24)} d`;
+}
+function fmtDist(m) {
+  if (m < 1000) return { v: String(Math.max(10, Math.round(m / 10) * 10)), u: 'm' };
+  const km = m / 1000;
+  return { v: km < 10 ? km.toFixed(1).replace('.', ',') : String(Math.round(km)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'), u: 'km' };
+}
+const distHTML = () => { const d = fmtDist(dist(S.me, S.partner)); return `${d.v} <small style="font-size:14px;font-weight:700">${d.u}</small>`; };
+const pad = (n) => String(n).padStart(2, '0');
+const hm = (t) => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+function dayLabel(t) {
+  const d = new Date(t);
+  if (d.toDateString() === new Date().toDateString()) return 'Hoy';
+  if (d.toDateString() === new Date(Date.now() - 864e5).toDateString()) return 'Ayer';
+  return `${d.getDate()} ${['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][d.getMonth()]}`;
+}
+const partnerPlace = () => S.places.find((p) => p.owner === 'partner' && dist(S.partner, p) <= p.radius);
+const logo = (size) => `<img src="../assets/splash-icon.png" alt="" width="${size}" height="${size}" style="display:block">`;
+
+setInterval(() => { const d = new Date(); $('#clock').textContent = `${d.getHours()}:${pad(d.getMinutes())}`; }, 1000);
+
+// ---------------- mapas (Leaflet, igual que en la app) ----------------
+// Pequeño adaptador: la demo usa la misma API de siempre (L.map, L.circle, L.marker...)
+// pero dibuja con MapLibre + OpenFreeMap, igual que la app real.
+const L = (() => {
+  const STYLE = 'https://tiles.openfreemap.org/styles/liberty';
+  function ring(lat, lng, m) {
+    const R = 6371000, d = m / R, la = lat * Math.PI / 180, lo = lng * Math.PI / 180, pts = [];
+    for (let i = 0; i <= 64; i++) {
+      const b = i / 64 * 2 * Math.PI;
+      const la2 = Math.asin(Math.sin(la) * Math.cos(d) + Math.cos(la) * Math.sin(d) * Math.cos(b));
+      const lo2 = lo + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(la), Math.cos(d) - Math.sin(la) * Math.sin(la2));
+      pts.push([lo2 * 180 / Math.PI, la2 * 180 / Math.PI]);
+    }
+    return pts;
+  }
+  const tint = (m, id, prop, v) => { try { if (m.getLayer(id)) m.setPaintProperty(id, prop, v); } catch (e) {} };
+  class LMap {
+    constructor(id) {
+      this.groups = []; this.ready = false; this.el = document.getElementById(id);
+      this.m = new maplibregl.Map({ container: id, style: STYLE, center: [-3.7038, 40.4168], zoom: 12, attributionControl: { compact: true }, dragRotate: false });
+      this.m.touchZoomRotate.disableRotation();
+      const zc = () => this.el.classList.toggle('far', this.m.getZoom() < 11);
+      this.m.on('zoom', zc);
+      this.m.on('load', () => {
+        tint(this.m, 'background', 'background-color', '#F6F3FA'); tint(this.m, 'water', 'fill-color', '#D9DDF6');
+        tint(this.m, 'landuse_residential', 'fill-color', '#EFEAF4'); tint(this.m, 'park', 'fill-color', '#E4EFDD');
+        this.m.addSource('zones', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+        this.m.addLayer({ id: 'zf', type: 'fill', source: 'zones', paint: { 'fill-color': ['get', 'color'], 'fill-opacity': ['get', 'op'] } });
+        this.m.addLayer({ id: 'zl', type: 'line', source: 'zones', filter: ['!', ['get', 'dash']], paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'w'] } });
+        this.m.addLayer({ id: 'zd', type: 'line', source: 'zones', filter: ['get', 'dash'], paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'w'], 'line-dasharray': [3, 3] } });
+        this.ready = true; zc(); this.refresh();
+      });
+    }
+    setView(ll, z) { this.m.jumpTo({ center: [ll[1], ll[0]], zoom: z }); return this; }
+    fitBounds(pts, opt) {
+      const b = new maplibregl.LngLatBounds([pts[0][1], pts[0][0]], [pts[0][1], pts[0][0]]);
+      pts.forEach((p) => b.extend([p[1], p[0]]));
+      this.m.fitBounds(b, { padding: (opt && opt.padding && opt.padding[0]) || 60, maxZoom: 16, duration: this.ready ? 500 : 0 });
+      return this;
+    }
+    on(ev, cb) { if (ev === 'click') this.m.on('click', (e) => cb({ latlng: { lat: e.lngLat.lat, lng: e.lngLat.lng } })); return this; }
+    refresh() {
+      if (!this.ready) return;
+      const features = [];
+      this.groups.forEach((g) => g.items.forEach((it) => { if (it.circle) features.push(it.circle); }));
+      this.m.getSource('zones').setData({ type: 'FeatureCollection', features });
+    }
+    remove() { this.m.remove(); }
+  }
+  class Group {
+    constructor() { this.items = []; }
+    addTo(map) { this.map = map; map.groups.push(this); return this; }
+    clearLayers() { this.items.forEach((it) => it.marker && it.marker.remove()); this.items = []; this.map && this.map.refresh(); }
+  }
+  return {
+    map: (id) => new LMap(id),
+    layerGroup: () => new Group(),
+    divIcon: (o) => o.html,
+    circle: (ll, o) => ({ addTo(g) {
+      g.items.push({ circle: { type: 'Feature', properties: { color: o.color, op: o.fillOpacity, w: o.weight, dash: !!o.dashArray }, geometry: { type: 'Polygon', coordinates: [ring(ll[0], ll[1], o.radius)] } } });
+      g.map.refresh(); return this;
+    } }),
+    marker: (ll, o) => ({ addTo(g) {
+      const wrap = document.createElement('div'); wrap.style.cssText = 'width:0;height:0;pointer-events:none'; wrap.appendChild(o.icon);
+      const marker = new maplibregl.Marker({ element: wrap, anchor: 'top-left' }).setLngLat([ll[1], ll[0]]).addTo(g.map.m);
+      g.items.push({ marker }); return this;
+    } }),
+  };
+})();
+let map = null, mapLayer = null, pickMap = null;
+const el = (cls, text) => { const d = document.createElement('div'); d.className = cls; if (text != null) d.textContent = text; return d; };
+const icon = (node) => L.divIcon({ html: node, className: '', iconSize: null });
+
+function drawMain() {
+  if (!map) return;
+  mapLayer.clearLayers();
+  S.places.forEach((pl) => {
+    const mine = pl.owner === 'me', col = mine ? COL.me : COL.partner;
+    L.circle([pl.lat, pl.lng], { radius: pl.radius, color: col, weight: 1.5, fillColor: col, fillOpacity: .12, interactive: false }).addTo(mapLayer);
+    const lbl = el('place-lbl'); lbl.style.color = mine ? '#4F40C2' : COL.partnerInk;
+    const dot = document.createElement('b'); dot.style.background = col;
+    lbl.append(dot, document.createTextNode(pl.name));
+    L.marker([pl.lat, pl.lng], { icon: icon(lbl), interactive: false }).addTo(mapLayer);
+  });
+  person(S.partner, 'Ana', 'A', COL.partner, COL.partnerInk, false);
+  person(S.me, 'Tú', 'T', COL.me, COL.meInk, !S.sharing);
+}
+function person(loc, name, label, color, ink, stale) {
+  L.circle([loc.lat, loc.lng], { radius: loc.acc, color, weight: 1, fillColor: color, fillOpacity: .12, interactive: false }).addTo(mapLayer);
+  const w = el('pin-wrap'), d = el('pin' + (stale ? ' stale' : ''), label);
+  d.style.background = color; d.style.color = ink; w.append(d, el('pin-name', name));
+  L.marker([loc.lat, loc.lng], { icon: icon(w), zIndexOffset: 1000, interactive: false }).addTo(mapLayer);
+}
+
+// ---------------- pantallas ----------------
+function render() {
+  document.querySelectorAll('[data-go]').forEach((b) => b.classList.toggle('on', b.dataset.go === S.screen));
+  document.querySelectorAll('.sheet').forEach((x) => x.remove());
+  const content = $('#content'), tabs = $('#tabs');
+  if (map) map.remove(); if (pickMap) pickMap.remove();
+  map = null; pickMap = null;
+  if (S.screen === 'auth') { tabs.style.display = 'none'; renderAuth(content); return; }
+  if (S.screen === 'pair') { tabs.style.display = 'none'; renderPair(content); return; }
+  tabs.style.display = 'flex';
+  tabs.innerHTML = [['map', 'map-outline', 'map', 'Mapa'], ['places', 'map-marker-radius-outline', 'map-marker-radius', 'Lugares'], ['history', 'history', 'history', 'Historial'], ['settings', 'cog-outline', 'cog', 'Ajustes']]
+    .map(([k, i, ion, l]) => `<button class="tab ${S.tab === k ? 'active' : ''}" data-tab="${k}"><div class="ic">${mdi(S.tab === k ? ion : i)}</div><span>${l}</span></button>`).join('');
+  tabs.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { S.tab = b.dataset.tab; render(); });
+  ({ map: renderMap, places: renderPlaces, history: renderHistory, settings: renderSettings })[S.tab](content);
+  if (S.editing) renderEditor();
+}
+
+function renderAuth(content) {
+  const reg = S.authMode === 'register';
+  content.innerHTML = `<div class="scroll"><div class="center" style="gap:24px">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:10px">${logo(112)}
+      <p class="h1" style="text-align:center">Long Distance Love</p></div>
+    <div class="card" style="display:flex;flex-direction:column;gap:12px;padding:20px">
+      <p class="h2">${reg ? 'Crea tu cuenta' : 'Bienvenido de nuevo'}</p>
+      ${reg ? '<input class="input" id="a-name" placeholder="Tu nombre">' : ''}
+      <input class="input" id="a-mail" placeholder="Correo" type="email">
+      <div style="position:relative;display:flex;align-items:center"><input class="input" id="a-pass" placeholder="Contraseña (mínimo 6 caracteres)" type="password" style="padding-right:52px">
+        <button id="a-eye" type="button" aria-label="Mostrar contraseña" style="position:absolute;right:4px;width:44px;height:44px;border:0;background:none;cursor:pointer;font-size:22px;color:var(--muted)">${mdi('eye-outline')}</button></div>
+      <div class="err" id="a-err" hidden>${mdi('alert-circle-outline')}<span>Escribe tu nombre.</span></div>
+      <button class="btn" id="a-go" style="margin-top:4px">${reg ? 'Crear cuenta' : 'Entrar'}</button>
+    </div>
+    <p style="text-align:center;color:var(--muted);margin:0;cursor:pointer" id="a-toggle">${reg ? '¿Ya tienes cuenta? ' : '¿Primera vez? '}<b style="color:var(--primaryDark)">${reg ? 'Inicia sesión' : 'Crea tu cuenta'}</b></p>
+  </div></div>`;
+  $('#a-eye').onclick = () => {
+    const i = $('#a-pass'), show = i.type === 'password';
+    i.type = show ? 'text' : 'password';
+    $('#a-eye').innerHTML = mdi(show ? 'eye-off-outline' : 'eye-outline');
+    $('#a-eye').setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña');
+  };
+  $('#a-toggle').onclick = () => { S.authMode = reg ? 'login' : 'register'; render(); };
+  $('#a-go').onclick = () => {
+    const n = $('#a-name');
+    if (n && !n.value.trim()) { $('#a-err').hidden = false; n.focus(); return; }
+    S.screen = 'pair'; render();
+  };
+}
+
+function renderPair(content) {
+  content.innerHTML = `<div class="scroll"><div class="center" style="gap:18px">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center">
+      <div class="badge t-primary" style="width:64px;height:64px;border-radius:20px;font-size:32px">${mdi('link-variant')}</div>
+      <p class="h1">Hola, Tú</p><p class="p">Conecta tu cuenta con la de tu pareja.<br>Solo se hace una vez.</p></div>
+    ${S.waiting ? `
+      <div class="card" style="display:flex;flex-direction:column;gap:14px;align-items:center;padding:22px">
+        <span class="label">Tu código</span>
+        <div style="display:flex;gap:6px">${'K7MPQ2'.split('').map((c) => `<div style="width:42px;height:54px;border-radius:12px;background:var(--primarySoft);display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800;color:var(--primaryDark)">${c}</div>`).join('')}</div>
+        <p class="p" style="display:flex;align-items:center;gap:8px">${mdi('loading mdi-spin')} Esperando a que tu pareja lo escriba…</p>
+        <button class="btn">${mdi('share-variant-outline')}Compartir código</button>
+        <button class="btn ghost small" id="pr-cancel">Cancelar</button>
+      </div>
+      <p class="hint" style="text-align:center">Demo: en 3 segundos "Ana" se une</p>` : `
+      <div class="card" style="display:flex;flex-direction:column;gap:12px;padding:20px">
+        <p class="h2">Tengo un código</p>
+        <p class="p" style="font-size:14px">Tu pareja lo ve en su pantalla después de tocar "Crear código".</p>
+        <input class="input" id="pr-code" placeholder="ABC123" maxlength="6" style="font-size:24px;letter-spacing:6px;text-align:center;font-weight:800;text-transform:uppercase;height:60px">
+        <button class="btn" id="pr-join" disabled>Unirme</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px"><div class="divider" style="flex:1"></div><span class="p" style="font-size:13px">o</span><div class="divider" style="flex:1"></div></div>
+      <button class="btn soft" id="pr-create">Crear un código</button>`}
+    <button class="btn ghost small" style="width:auto;align-self:center;border:0">Cerrar sesión</button>
+  </div></div>`;
+  const c = $('#pr-create'), j = $('#pr-join'), x = $('#pr-cancel'), inp = $('#pr-code');
+  if (inp) inp.oninput = () => j.disabled = inp.value.trim().length !== 6;
+  if (c) c.onclick = () => { S.waiting = true; render(); setTimeout(() => { if (S.screen === 'pair' && S.waiting) { S.waiting = false; S.screen = 'app'; S.tab = 'map'; render(); } }, 3000); };
+  if (j) j.onclick = () => { S.screen = 'app'; S.tab = 'map'; render(); };
+  if (x) x.onclick = () => { S.waiting = false; render(); };
+}
+
+function partnerStatus() {
+  const pl = partnerPlace();
+  return { title: pl ? `En ${pl.name}` : 'Fuera de sus lugares', icon: pl ? pl.icon : 'walk', sub: `Actualizado ${timeAgo(S.partner.updated)}` };
+}
+function renderMap(content) {
+  const st = partnerStatus();
+  content.innerHTML = `
+    <div id="map"></div>
+    <div class="ov-top">
+      <div class="card" style="padding:14px 16px;display:flex;align-items:center;gap:14px;cursor:pointer" id="partnerCard">
+        <div class="avatar partner" style="width:50px;height:50px;font-size:20px">A<div class="dot" style="background:var(--success)"></div></div>
+        <div style="min-width:0;flex:1">
+          <div style="font-size:13px;color:var(--muted);font-weight:700">Ana</div>
+          <div style="display:flex;align-items:center;gap:6px;margin-top:1px"><span id="st-ic" style="font-size:18px">${mdi(st.icon)}</span><span id="st-t" style="font-size:17px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(st.title)}</span></div>
+          <div id="st-s" style="font-size:12.5px;color:var(--muted);margin-top:3px">${st.sub}</div>
+        </div>
+        <div class="batt">${mdi('battery-medium')}<span id="st-b">${S.partner.battery}%</span></div>
+      </div>
+      <button id="distPill" style="align-self:center;display:flex;align-items:center;gap:8px;background:#fff;border:0;border-radius:999px;padding:8px 16px 8px 10px;box-shadow:var(--shadow),0 1px 3px rgba(37,33,59,.1);cursor:pointer;font-family:inherit;color:var(--text)">
+        <span style="display:flex"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><defs><clipPath id="hL"><rect width="12" height="24"/></clipPath><clipPath id="hR"><rect x="12" width="12" height="24"/></clipPath></defs><path id="hp" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" fill="#6E5FE0" clip-path="url(#hL)"/><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" fill="#F4BE45" clip-path="url(#hR)"/></svg></span>
+        <b id="distVal" style="font-size:17px;font-variant-numeric:tabular-nums">${distHTML()}</b><span style="font-size:14px;color:var(--muted);font-weight:600">entre ustedes</span></button>
+      ${S.sharing ? '' : `<div class="card" style="background:var(--warningSoft);padding:12px 16px;cursor:pointer;display:flex;align-items:center;gap:12px" id="warnCard">
+        <span style="font-size:22px;color:var(--warning)">${mdi('alert-circle-outline')}</span>
+        <div style="flex:1"><div style="font-weight:800">No estás compartiendo tu ubicación</div><div style="font-size:13px;color:var(--muted)">Toca para activarla en Ajustes</div></div>
+        <span style="font-size:22px;color:var(--muted)">${mdi('chevron-right')}</span></div>`}
+    </div>
+    <div class="fab-col">
+      <button class="fab partner" id="seeHer" title="Ver a Ana">${mdi('account-heart-outline')}</button>
+      <button class="fab" id="seeMe" title="Ver mi ubicación">${mdi('crosshairs-gps')}</button>
+    </div>
+    <div class="ov-bottom"><button class="btn" id="okBtn">${mdi('send-outline')}Avisar que llegué bien</button></div>
+    <div class="demo-tag">Demo · datos de ejemplo</div>`;
+  map = L.map('map', { zoomControl: false }).fitBounds([[S.me.lat, S.me.lng], [S.partner.lat, S.partner.lng], [40.4475, -3.7275]], { padding: [80, 80] });
+  mapLayer = L.layerGroup().addTo(map);
+  drawMain();
+  $('#partnerCard').onclick = $('#seeHer').onclick = () => map.setView([S.partner.lat, S.partner.lng], 16);
+  $('#seeMe').onclick = () => map.setView([S.me.lat, S.me.lng], 16);
+  $('#distPill').onclick = () => map.fitBounds([[S.me.lat, S.me.lng], [S.partner.lat, S.partner.lng]], { padding: [100, 100] });
+  $('#okBtn').onclick = () => { S.events.unshift({ type: 'ok', mine: true, at: Date.now() }); dialog('Aviso enviado', 'Ana recibirá una notificación.'); };
+  const w = $('#warnCard'); if (w) w.onclick = () => { S.tab = 'settings'; render(); };
+}
+
+function renderPlaces(content) {
+  const notify = (p) => [p.arrive && 'al llegar', p.leave && 'al salir'].filter(Boolean).join(' y ') || 'sin avisos';
+  const row = (p, mine) => `<div class="card" style="display:flex;align-items:center;gap:14px;padding:14px 18px;${mine ? 'cursor:pointer' : ''}" ${mine ? `data-id="${p.id}"` : ''}>
+      <div class="badge ${mine ? 't-primary' : 't-partner'}">${mdi(p.icon)}</div>
+      <div style="flex:1;min-width:0"><div style="font-size:16.5px;font-weight:800">${esc(p.name)}</div>
+      <div style="color:var(--muted);font-size:13px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.radius} m · ${mine ? 'Ana recibe aviso ' : 'recibes aviso '}${notify(p)}</div></div>
+      ${mine ? `<span style="font-size:22px;color:var(--faint)">${mdi('chevron-right')}</span>` : ''}</div>`;
+  const mine = S.places.filter((p) => p.owner === 'me'), theirs = S.places.filter((p) => p.owner !== 'me');
+  content.innerHTML = `<div class="scroll">
+    <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:6px"><p class="h1">Lugares</p>
+      <p class="p">Marca los lugares a los que vas. Cuando llegues a uno, Ana recibe una notificación.</p></div>
+    <span class="label">Mis lugares</span>
+    ${mine.length ? mine.map((p) => row(p, true)).join('') : `<div class="card" style="display:flex;flex-direction:column;align-items:center;gap:10px;padding:28px 18px;text-align:center">
+      <div class="badge t-primary" style="width:60px;height:60px;font-size:30px">${mdi('map-marker-plus-outline')}</div>
+      <p class="h2">Agrega tu primer lugar</p><p class="p">Empieza por tu casa, la universidad o el trabajo.</p></div>`}
+    <button class="btn ${mine.length ? 'soft' : ''}" id="addPlace">${mdi('plus')}Agregar lugar</button>
+    <span class="label" style="margin-top:18px">Lugares de Ana</span>
+    ${theirs.length ? theirs.map((p) => row(p, false)).join('') : '<p class="p" style="font-size:14px">Ana todavía no marcó ningún lugar. Los marca desde su celular.</p>'}
+  </div>`;
+  content.querySelectorAll('[data-id]').forEach((c) => c.onclick = () => { S.editing = { ...S.places.find((p) => p.id === c.dataset.id) }; render(); });
+  $('#addPlace').onclick = () => { S.editing = { name: '', icon: 'home-heart', radius: 100, owner: 'me', arrive: true, leave: false, lat: S.me.lat, lng: S.me.lng, isNew: true }; render(); };
+}
+
+function renderEditor() {
+  const e = S.editing;
+  const sheet = document.createElement('div');
+  sheet.className = 'sheet';
+  sheet.innerHTML = `
+    <div style="height:36px;flex-shrink:0"></div>
+    <div class="sheethead"><button class="iconbtn" id="e-close" title="Cerrar">${mdi('close')}</button><span class="h2">${e.isNew ? 'Nuevo lugar' : 'Editar lugar'}</span><span style="width:40px"></span></div>
+    <div style="flex:1;position:relative"><div class="scroll" style="gap:22px;padding-top:8px">
+      <div class="field"><div id="pickmap"></div>
+        <button class="btn soft small" id="e-here">${mdi('crosshairs-gps')}Usar mi ubicación actual</button></div>
+      <div class="field"><span class="label">Nombre</span><input class="input" id="e-name" placeholder="Casa, Universidad, Trabajo…" value="${esc(e.name)}"></div>
+      <div class="field"><span class="label">Ícono</span>
+        <div class="icongrid">${PLACE_ICONS.map(([ic]) => `<button class="icopt ${ic === e.icon ? 'on' : ''}" data-ic="${ic}">${mdi(ic)}</button>`).join('')}</div></div>
+      <div class="field"><span class="label">Tamaño de la zona</span>
+        <div class="chips">${[50, 100, 150, 250, 400].map((r) => `<button class="chip ${r === e.radius ? 'on' : ''}" data-r="${r}">${r} m</button>`).join('')}</div>
+        <p class="hint">Casa o departamento: 50–100 m. Universidad o lugares grandes: 150–400 m. Dentro de edificios el GPS es menos preciso, así que una zona un poco más grande avisa mejor.</p></div>
+      <div class="card" style="padding:6px 18px">
+        <div class="rowsw">${mdi('map-marker-check')}<span>Avisarle a Ana cuando llegue</span><button class="switch ${e.arrive ? 'on' : ''}" data-sw="arrive" aria-label="Avisar al llegar"></button></div>
+        <div class="divider"></div>
+        <div class="rowsw">${mdi('exit-run')}<span>Avisarle a Ana cuando salga</span><button class="switch ${e.leave ? 'on' : ''}" data-sw="leave" aria-label="Avisar al salir"></button></div>
+      </div>
+      ${e.isNew ? '' : `<button class="btn danger" id="e-del">${mdi('trash-can-outline')}Borrar lugar</button>`}
+    </div></div>
+    <div class="sheetfoot"><button class="btn" id="e-save">${e.isNew ? 'Guardar lugar' : 'Guardar cambios'}</button></div>`;
+  $('#screen').appendChild(sheet);
+
+  pickMap = L.map('pickmap', { zoomControl: false }).setView([e.lat, e.lng], 16);
+  const pl = L.layerGroup().addTo(pickMap);
+  const draw = () => {
+    pl.clearLayers();
+    L.circle([e.lat, e.lng], { radius: e.radius, color: COL.me, weight: 2, dashArray: '6 6', fillColor: COL.me, fillOpacity: .14, interactive: false }).addTo(pl);
+    L.marker([e.lat, e.lng], { icon: icon(el('pick')), interactive: false }).addTo(pl);
+  };
+  draw();
+  pickMap.on('click', (ev) => { e.lat = ev.latlng.lat; e.lng = ev.latlng.lng; draw(); });
+
+  const close = () => { S.editing = null; render(); };
+  const pickOne = (attr, val, cb) => sheet.querySelectorAll(`[${attr}]`).forEach((b) => b.onclick = () => { cb(b.getAttribute(attr)); sheet.querySelectorAll(`[${attr}]`).forEach((x) => x.classList.toggle('on', x === b)); });
+  $('#e-close', sheet).onclick = close;
+  $('#e-here', sheet).onclick = () => { e.lat = S.me.lat; e.lng = S.me.lng; pickMap.setView([e.lat, e.lng], 17); draw(); };
+  $('#e-name', sheet).oninput = (ev) => { e.name = ev.target.value; ev.target.style.borderColor = ''; };
+  pickOne('data-ic', 0, (v) => e.icon = v);
+  pickOne('data-r', 0, (v) => { e.radius = +v; draw(); });
+  sheet.querySelectorAll('[data-sw]').forEach((b) => b.onclick = () => { e[b.dataset.sw] = !e[b.dataset.sw]; b.classList.toggle('on'); });
+  $('#e-save', sheet).onclick = () => {
+    if (!e.name.trim()) { const n = $('#e-name', sheet); n.focus(); n.style.borderColor = 'var(--danger)'; return; }
+    const data = { ...e, name: e.name.trim() }; delete data.isNew;
+    if (e.isNew) S.places.push({ ...data, id: 'p' + Date.now() }); else S.places = S.places.map((p) => p.id === e.id ? data : p);
+    close();
+  };
+  const del = $('#e-del', sheet);
+  if (del) del.onclick = () => dialog('¿Borrar este lugar?', `"${e.name}" dejará de avisarle a Ana.`, 'Borrar', () => { S.places = S.places.filter((p) => p.id !== e.id); close(); });
+}
+
+function renderHistory(content) {
+  const d = (ev) => ev.type === 'enter' ? { ic: ev.icon, tone: 'success', t: ev.mine ? `Llegaste a ${ev.place}` : `Ana llegó a ${ev.place}` }
+    : ev.type === 'exit' ? { ic: 'exit-run', tone: 'warning', t: ev.mine ? `Saliste de ${ev.place}` : `Ana salió de ${ev.place}` }
+    : { ic: 'send-outline', tone: ev.mine ? 'primary' : 'partner', t: ev.mine ? 'Avisaste que llegaste bien' : 'Ana avisó que llegó bien' };
+  let last = null, html = '';
+  S.events.forEach((ev) => {
+    const k = dayLabel(ev.at);
+    if (k !== last) { html += `<span class="label" style="margin-top:10px">${k}</span>`; last = k; }
+    const x = d(ev);
+    html += `<div class="card" style="display:flex;align-items:center;gap:12px;padding:12px 14px">
+      <div class="badge t-${x.tone}" style="width:42px;height:42px;border-radius:13px;font-size:21px">${mdi(x.ic)}</div>
+      <div style="flex:1;font-size:15px;font-weight:700">${esc(x.t)}</div>
+      <span style="font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums">${hm(ev.at)}</span>
+      <span style="width:8px;height:8px;border-radius:4px;background:${ev.mine ? 'var(--primary)' : 'var(--partner)'}"></span></div>`;
+  });
+  content.innerHTML = `<div class="scroll" style="gap:10px">
+    <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:6px"><p class="h1">Historial</p><p class="p">Las llegadas y salidas de los dos.</p></div>${html}</div>`;
+}
+
+function renderSettings(content) {
+  const check = (ok, t) => `<div style="display:flex;gap:10px;align-items:center"><span style="font-size:20px;color:${ok ? 'var(--success)' : 'var(--faint)'}">${mdi(ok ? 'check-circle' : 'circle-outline')}</span><span style="font-size:14.5px;font-weight:600;color:${ok ? 'var(--text)' : 'var(--muted)'}">${t}</span></div>`;
+  content.innerHTML = `<div class="scroll">
+    <p class="h1" style="margin-bottom:6px">Ajustes</p>
+    <div class="card" style="display:flex;align-items:center;gap:14px">
+      <div style="display:flex"><div class="avatar me" style="width:44px;height:44px;font-size:18px">T</div>
+        <div class="avatar partner" style="width:50px;height:50px;font-size:18px;margin:-3px 0 -3px -12px;border:3px solid #fff">A</div></div>
+      <div style="flex:1;min-width:0"><div style="font-size:17px;font-weight:800">Tú y Ana</div><div style="font-size:13px;color:var(--muted);margin-top:2px">tu-correo@ejemplo.com</div></div>
+    </div>
+    <span class="label" style="margin-top:8px">Ubicación</span>
+    <div class="card" style="display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;align-items:center;gap:12px"><div style="flex:1"><div style="font-size:16px;font-weight:800">Compartir mi ubicación</div>
+        <div style="font-size:13.5px;color:var(--muted);margin-top:2px">${S.sharing ? 'Ana ve tu ubicación y recibe tus avisos.' : 'En pausa. Ana verá que la pausaste.'}</div></div>
+        <button class="switch ${S.sharing ? 'on' : ''}" id="s-share" aria-label="Compartir ubicación"></button></div>
+      <div class="divider"></div>
+      ${check(true, 'Permiso de ubicación')}${check(true, 'Ubicación "todo el tiempo"')}${check(true, 'Notificaciones')}
+    </div>
+    <div class="card" style="display:flex;flex-direction:column;gap:10px;background:var(--partnerSoft);box-shadow:none;color:var(--partnerInk)">
+      <div style="display:flex;align-items:center;gap:8px;font-weight:800;font-size:15.5px">${mdi('battery-heart-variant')}Para que los avisos no fallen</div>
+      <p style="margin:0;font-size:13.5px;line-height:1.4">Algunos celulares (Xiaomi, Samsung, Huawei, Oppo) cierran apps para ahorrar batería. En los ajustes de la app, entra a Batería y elige "Sin restricciones". Si aparece "Inicio automático", actívalo.</p>
+      <button class="btn ghost small" style="background:#fff;border-color:#fff">Abrir ajustes de la app</button>
+    </div>
+    <span class="label" style="margin-top:8px">Notificaciones</span>
+    <button class="btn soft" id="s-test">${mdi('bell-ring-outline')}Enviar una prueba a Ana</button>
+    <span class="label" style="margin-top:8px">Cuenta</span>
+    <button class="btn danger" id="s-unlink">${mdi('link-variant-off')}Desvincular pareja</button>
+    <button class="btn ghost" id="s-out">${mdi('logout')}Cerrar sesión</button>
+  </div>`;
+  $('#s-share').onclick = () => { S.sharing = !S.sharing; render(); };
+  $('#s-test').onclick = () => dialog('Notificación enviada', 'Revisa el celular de Ana.');
+  $('#s-unlink').onclick = () => dialog('¿Desvincular a tu pareja?', 'Dejarán de ver sus ubicaciones y tendrán que vincularse otra vez con un código nuevo.', 'Desvincular', () => { S.screen = 'pair'; render(); });
+  $('#s-out').onclick = () => { S.screen = 'auth'; S.authMode = 'login'; render(); };
+}
+
+// ---------------- diálogo estilo Android ----------------
+function dialog(title, body, action, onAction) {
+  const d = document.createElement('div');
+  d.style.cssText = 'position:absolute;inset:0;background:rgba(37,33,59,.4);z-index:1100;display:flex;align-items:center;justify-content:center;padding:28px';
+  d.innerHTML = `<div class="card" style="width:100%;display:flex;flex-direction:column;gap:10px;padding:22px">
+    <p class="h2">${esc(title)}</p><p class="p">${esc(body)}</p>
+    <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:8px">
+      ${action ? '<button class="btn ghost small" style="width:auto;border:0" data-x>Cancelar</button>' : ''}
+      <button class="btn ${action ? 'danger' : 'soft'} small" style="width:auto;${action ? 'border:0' : ''}" data-ok>${action || 'Aceptar'}</button></div></div>`;
+  d.querySelector('[data-ok]').onclick = () => { d.remove(); onAction && onAction(); };
+  const x = d.querySelector('[data-x]'); if (x) x.onclick = () => d.remove();
+  $('#screen').appendChild(d);
+}
+
+// ---------------- notificación (aquí sí hay emoji, como en la app real) ----------------
+let toastTimer;
+function toast(title, body) {
+  document.querySelectorAll('.notif').forEach((n) => n.remove());
+  const n = document.createElement('div');
+  n.className = 'notif';
+  n.innerHTML = `<div class="appic"><img src="../assets/favicon.png" alt="" width="22" height="22" style="border-radius:6px"></div>
+    <div><small>Long Distance Love · ahora</small><div class="t">${esc(title)}</div><div class="b">${esc(body)}</div></div>`;
+  n.onclick = () => n.remove();
+  $('#screen').appendChild(n);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { n.classList.add('hide'); setTimeout(() => n.remove(), 300); }, 4200);
+}
+
+// ---------------- simulaciones ----------------
+let walking = null;
+function walkTo(target) {
+  clearInterval(walking);
+  S.screen = 'app'; S.tab = 'map'; S.editing = null;
+  render();
+  const start = { lat: S.partner.lat, lng: S.partner.lng }, steps = 24;
+  let i = 0;
+  const inside = new Set(S.places.filter((p) => p.owner === 'partner' && dist(S.partner, p) <= p.radius).map((p) => p.id));
+  map.fitBounds([[start.lat, start.lng], [target.lat, target.lng]], { padding: [100, 100] });
+  walking = setInterval(() => {
+    i++;
+    const t = i / steps;
+    S.partner.lat = start.lat + (target.lat - start.lat) * t;
+    S.partner.lng = start.lng + (target.lng - start.lng) * t;
+    S.partner.updated = Date.now();
+    S.partner.acc = 8 + Math.round(Math.random() * 10);
+    // misma idea que la app real: entrar dentro del radio, salir con un margen extra
+    S.places.filter((p) => p.owner === 'partner').forEach((p) => {
+      const d = dist(S.partner, p), was = inside.has(p.id);
+      if (d <= p.radius && !was) {
+        inside.add(p.id); S.events.unshift({ type: 'enter', mine: false, place: p.name, icon: p.icon, at: Date.now() });
+        if (p.arrive) toast(`${emojiFor(p.icon)} Ana llegó a ${p.name}`, 'Acaba de llegar 💜');
+      }
+      if (was && d > p.radius + Math.max(40, p.radius * .4)) {
+        inside.delete(p.id); S.events.unshift({ type: 'exit', mine: false, place: p.name, icon: p.icon, at: Date.now() });
+        if (p.leave) toast(`${emojiFor(p.icon)} Ana salió de ${p.name}`, 'Acaba de salir, va en camino 🚶');
+      }
+    });
+    if (map) {
+      drawMain();
+      const st = partnerStatus();
+      $('#distVal').innerHTML = distHTML();
+      $('#st-t').textContent = st.title; $('#st-ic').innerHTML = mdi(st.icon); $('#st-s').textContent = 'Actualizado justo ahora';
+    }
+    if (i >= steps) { clearInterval(walking); S.partner.battery -= 1; const b = $('#st-b'); if (b) b.textContent = S.partner.battery + '%'; }
+  }, 220);
+}
+const uni = S.places.find((p) => p.id === 'p2'), home = S.places.find((p) => p.id === 'p1');
+$('#simArrive').onclick = () => walkTo({ lat: uni.lat - 0.0004, lng: uni.lng + 0.0003 });
+$('#simLeave').onclick = () => walkTo({ lat: uni.lat + 0.006, lng: uni.lng + 0.009 });
+$('#simHome').onclick = () => walkTo({ lat: home.lat - 0.0002, lng: home.lng + 0.0001 });
+$('#simOk').onclick = () => { S.events.unshift({ type: 'ok', mine: false, at: Date.now() }); toast('💌 Ana llegó bien', 'No te preocupes ❤️'); if (S.tab === 'history') render(); };
+document.querySelectorAll('[data-go]').forEach((b) => b.onclick = () => { S.screen = b.dataset.go; S.editing = null; S.waiting = false; render(); });
+
+render();
+</script>
+</body>
+</html>

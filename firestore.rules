@@ -1,0 +1,53 @@
+rules_version = '2';
+// Reglas de seguridad: solo ustedes dos pueden ver sus ubicaciones, lugares e historial.
+// Cópialas en Firebase Console → Firestore Database → Reglas → Publicar.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function coupleData(cid) { return get(/databases/$(database)/documents/couples/$(cid)).data; }
+    function isMember(cid) { return signedIn() && request.auth.uid in coupleData(cid).members; }
+
+    // Perfil de cada persona: lo edita solo su dueño; lo lee también su pareja.
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid
+        || (resource.data.coupleId is string && isMember(resource.data.coupleId)));
+      allow write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Pareja. El id del documento es el código de 6 letras.
+    match /couples/{cid} {
+      allow get: if signedIn();          // para poder unirse con el código
+      allow list: if false;              // nadie puede listar todas las parejas
+      allow create: if signedIn() && request.resource.data.members == [request.auth.uid];
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+        && (
+          // unirse: solo si hay 1 persona y te agregas tú
+          (resource.data.members.size() == 1 && !(request.auth.uid in resource.data.members)
+            && request.resource.data.members == resource.data.members.concat([request.auth.uid]))
+          // salir: un miembro se quita a sí mismo
+          || (request.auth.uid in resource.data.members
+            && request.resource.data.members == resource.data.members.removeAll([request.auth.uid]))
+        );
+      allow delete: if signedIn() && resource.data.members == [request.auth.uid];
+
+      match /locations/{uid} {
+        allow read: if isMember(cid);
+        allow write: if isMember(cid) && request.auth.uid == uid;
+      }
+      // Cada persona crea, edita y borra solo SUS lugares; los dos pueden verlos.
+      match /places/{placeId} {
+        allow read: if isMember(cid);
+        allow create: if isMember(cid) && request.resource.data.owner == request.auth.uid;
+        allow update: if isMember(cid) && resource.data.owner == request.auth.uid
+          && request.resource.data.owner == request.auth.uid;
+        allow delete: if isMember(cid) && resource.data.owner == request.auth.uid;
+      }
+      match /events/{eventId} {
+        allow read, delete: if isMember(cid);
+        allow create: if isMember(cid) && request.resource.data.uid == request.auth.uid;
+      }
+    }
+  }
+}
