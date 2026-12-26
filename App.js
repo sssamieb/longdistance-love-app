@@ -4,7 +4,8 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { onAuthStateChanged } from 'firebase/auth';
 import { collection, doc, limit, onSnapshot, orderBy, query, setDoc } from 'firebase/firestore';
-import { auth, db, isConfigured } from './src/firebase';
+import * as Network from 'expo-network';
+import { auth, db, isConfigured, reconnectFirestore } from './src/firebase';
 import { C } from './src/theme';
 import { s, Icon, Logo } from './src/ui';
 import { registerForPush } from './src/push';
@@ -97,6 +98,30 @@ function Main({ user, profile, couple }) {
     }, () => {}),
     [couple.id]
   );
+
+  // Si la conexión con Firestore quedó colgada (por ejemplo, después de perder la señal),
+  // la reinicia al volver a la app y cuando el celular recupera internet.
+  useEffect(() => {
+    let wentAway = false;
+    let online = null;
+    const appSub = AppState.addEventListener('change', (st) => {
+      if (st === 'background') wentAway = true;
+      else if (st === 'active' && wentAway) {
+        wentAway = false;
+        reconnectFirestore();
+      }
+    });
+    const netSub = Network.addNetworkStateListener((st) => {
+      const now = st.isInternetReachable ?? st.isConnected;
+      if (now == null) return;
+      if (now && online === false) reconnectFirestore();
+      online = now;
+    });
+    return () => {
+      appSub.remove();
+      netSub.remove();
+    };
+  }, []);
 
   // Guarda la sesión para la tarea de fondo y registra notificaciones.
   useEffect(() => {

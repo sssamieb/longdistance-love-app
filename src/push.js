@@ -49,9 +49,12 @@ export async function registerForPush() {
 /** Envía una notificación push al teléfono de la otra persona usando el servicio gratuito de Expo. */
 export async function sendPush(to, title, body, data = {}) {
   if (!to) return { ok: false, reason: 'sin-token' };
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 15000); // sin señal, no se queda esperando para siempre
   try {
     const res = await fetch('https://exp.host/--/api/v2/push/send', {
       method: 'POST',
+      signal: ctrl.signal,
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
       body: JSON.stringify({ to, title, body, data, sound: 'default', priority: 'high', channelId: CHANNEL_ID }),
     });
@@ -60,5 +63,7 @@ export async function sendPush(to, title, body, data = {}) {
     return { ok: ticket?.status === 'ok', reason: ticket?.message };
   } catch (e) {
     return { ok: false, reason: e.message };
+  } finally {
+    clearTimeout(timer);
   }
 }

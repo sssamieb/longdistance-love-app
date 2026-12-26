@@ -37,6 +37,7 @@
 - **"Llegué bien"**: un botón para avisar a mano.
 - **Historial** de llegadas y salidas, agrupado por día.
 - **Pausa** cuando quieras: tu pareja ve que pausaste, nunca se hace a escondidas.
+- **Aguanta la mala señal**: si se corta internet, la ubicación vuelve a subirse sola apenas regresa, sin tener que reiniciar la app.
 
 ### Avisos más exactos que una geovalla normal
 
@@ -146,6 +147,7 @@ Unas **15 a 20 parejas** usándola todos los días. El límite lo pone Firestore
 ```text
 src/
 ├── locationTask.js      # corre en segundo plano: sube la ubicación, detecta llegadas y avisa
+├── firestoreRest.js     # Firestore por HTTP para la tarea de fondo (no se traba sin señal)
 ├── geo.js               # lógica de "¿está dentro del lugar?"
 ├── screens/             # Inicio, Vincular, Mapa, Lugares, Historial, Ajustes
 ├── components/WorldMap.js

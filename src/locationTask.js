@@ -6,8 +6,8 @@ import * as TaskManager from 'expo-task-manager';
 import * as Location from 'expo-location';
 import * as Battery from 'expo-battery';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { doc, getDoc, getDocs, collection, setDoc, addDoc, serverTimestamp } from 'firebase/firestore';
-import { auth, db } from './firebase';
+import { auth } from './firebase';
+import { getDocRest, listDocsRest, writeDocRest, addDocRest } from './firestoreRest';
 import { stepPresence, distanceMeters } from './geo';
 import { sendPush } from './push';
 import { emojiFor } from './theme';
@@ -23,6 +23,8 @@ const K = {
 
 const CONTEXT_TTL = 2 * 60 * 1000; // vuelve a leer lugares y token cada 2 min
 const NOTIFY_COOLDOWN = 10 * 60 * 1000; // no repite el mismo aviso del mismo lugar en 10 min
+const HEARTBEAT = 3 * 60 * 1000; // aunque estés quieta, avisa que sigue conectada cada 3 min
+const STUCK_AFTER = 90 * 1000; // si procesar una lectura tarda más que esto, se da por trabada
 
 async function getJSON(key, fallback) {
   try {
@@ -46,16 +48,15 @@ async function loadContext(session) {
   const cached = await getJSON(K.cache, null);
   if (cached && cached.coupleId === session.coupleId && Date.now() - cached.at < CONTEXT_TTL) return cached;
   try {
-    const coupleSnap = await getDoc(doc(db, 'couples', session.coupleId));
-    const members = coupleSnap.data()?.members || [];
+    const couple = await getDocRest(`couples/${session.coupleId}`);
+    const members = couple?.members || [];
     const partnerUid = members.find((m) => m !== session.uid) || null;
     let partnerToken = null;
     if (partnerUid) {
-      const p = await getDoc(doc(db, 'users', partnerUid));
-      partnerToken = p.data()?.pushToken || null;
+      const p = await getDocRest(`users/${partnerUid}`);
+      partnerToken = p?.pushToken || null;
     }
-    const placesSnap = await getDocs(collection(db, 'couples', session.coupleId, 'places'));
-    const places = placesSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const places = await listDocsRest(`couples/${session.coupleId}/places`);
     const ctx = { at: Date.now(), coupleId: session.coupleId, partnerUid, partnerToken, places };
     await setJSON(K.cache, ctx);
     return ctx;
@@ -81,11 +82,13 @@ async function maybeUpload(session, loc, currentPlace) {
   if (last) {
     const moved = distanceMeters(last, loc.coords);
     const age = Date.now() - last.at;
-    // Evita subir de más: solo si pasó tiempo, se movió, o cambió de lugar.
-    if (age < 25000 && moved < 25 && last.placeId === placeId) return;
+    // Evita subir de más: sube si te moviste o cambiaste de lugar (como mucho cada 25 s),
+    // y si estás quieta, igual sube cada 3 min para que tu pareja vea que sigues conectada.
+    const changed = moved >= 25 || last.placeId !== placeId;
+    if (changed ? age < 25000 : age < HEARTBEAT) return;
   }
-  await setDoc(
-    doc(db, 'couples', session.coupleId, 'locations', session.uid),
+  await writeDocRest(
+    `couples/${session.coupleId}/locations/${session.uid}`,
     {
       lat: loc.coords.latitude,
       lng: loc.coords.longitude,
@@ -97,9 +100,8 @@ async function maybeUpload(session, loc, currentPlace) {
       placeIcon: currentPlace?.icon || null,
       sharing: true,
       clientTime: loc.timestamp,
-      updatedAt: serverTimestamp(),
     },
-    { merge: true }
+    { serverTimeField: 'updatedAt' }
   );
   await setJSON(K.lastUpload, {
     latitude: loc.coords.latitude,
@@ -116,16 +118,19 @@ async function reportEvent(session, ctx, presence, ev) {
   if (lastNotified[type] && Date.now() - lastNotified[type] < NOTIFY_COOLDOWN) return;
   entry.lastNotified = { ...lastNotified, [type]: Date.now() };
 
-  await addDoc(collection(db, 'couples', session.coupleId, 'events'), {
-    uid: session.uid,
-    name: session.name,
-    type,
-    placeId: place.id,
-    placeName: place.name,
-    icon: place.icon || null,
-    clientTime: at,
-    at: serverTimestamp(),
-  });
+  await addDocRest(
+    `couples/${session.coupleId}/events`,
+    {
+      uid: session.uid,
+      name: session.name,
+      type,
+      placeId: place.id,
+      placeName: place.name,
+      icon: place.icon || null,
+      clientTime: at,
+    },
+    { serverTimeField: 'at' }
+  );
 
   const wants = type === 'enter' ? place.notifyArrive !== false : place.notifyLeave === true;
   if (wants && ctx.partnerToken) {
@@ -140,7 +145,7 @@ async function reportEvent(session, ctx, presence, ev) {
 async function handleLocations(locations) {
   const session = await getJSON(K.session, null);
   if (!session?.uid || !session?.coupleId) return;
-  await auth.authStateReady();
+  await withTimeout(auth.authStateReady(), 15000, 'sesión');
   if (!auth.currentUser || auth.currentUser.uid !== session.uid) return;
 
   const ctx = await loadContext(session);
@@ -176,8 +181,21 @@ async function handleLocations(locations) {
   await maybeUpload(session, sorted[sorted.length - 1], currentPlace);
 }
 
+function withTimeout(promise, ms, what) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`tardó demasiado: ${what}`)), ms);
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
+
 // Procesa las lecturas una tras otra (nunca dos a la vez).
+// Si una se quedó trabada (por ejemplo, se cortó la señal a la mitad), no bloquea a las
+// siguientes: después de 90 s se la abandona y se sigue con la lectura nueva.
 let queue = Promise.resolve();
+let busySince = 0;
 TaskManager.defineTask(LOCATION_TASK, async ({ data, error }) => {
   if (error) {
     console.warn('[ldl] error de ubicación', error.message);
@@ -185,8 +203,24 @@ TaskManager.defineTask(LOCATION_TASK, async ({ data, error }) => {
   }
   const locations = data?.locations || [];
   if (!locations.length) return;
-  queue = queue.then(() => handleLocations(locations)).catch((e) => console.warn('[ldl]', e.message));
-  await queue;
+  if (busySince && Date.now() - busySince > STUCK_AFTER) {
+    console.warn('[ldl] la lectura anterior se trabó; sigo con la nueva');
+    queue = Promise.resolve();
+    busySince = 0;
+  }
+  const run = queue.then(async () => {
+    const started = Date.now();
+    busySince = started;
+    try {
+      await withTimeout(handleLocations(locations), STUCK_AFTER, 'procesar ubicación');
+    } catch (e) {
+      console.warn('[ldl]', e.message);
+    } finally {
+      if (busySince === started) busySince = 0;
+    }
+  });
+  queue = run;
+  await run;
 });
 
 // ---- Encender / apagar el seguimiento ----
@@ -218,7 +252,7 @@ export async function startTracking() {
   await Location.startLocationUpdatesAsync(LOCATION_TASK, {
     accuracy: Location.Accuracy.High,
     timeInterval: 20000, // como mucho cada 20 s...
-    distanceInterval: 10, // ...y solo si te moviste 10 m (ahorra batería cuando estás quieto)
+    distanceInterval: 0, // también estando quieta, para el aviso de "sigo conectada" (el GPS ya está encendido igual)
     pausesUpdatesAutomatically: false,
     showsBackgroundLocationIndicator: true,
     foregroundService: {
